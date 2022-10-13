@@ -203,7 +203,7 @@ AudioProcessorValueTreeState::ParameterLayout PluginTemplateAudioProcessor::crea
 }
 
 ```
-*Creates a vector to hold our parameters, and returns the vector of parameters. *
+*Creates a vector to hold our parameters, and returns the vector of parameters.*
 
 
 
