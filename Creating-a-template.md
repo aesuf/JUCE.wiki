@@ -113,7 +113,7 @@ We would also like to call the update() function within the process block, but o
 Head to the top of the Audio Processor header file, and add the following code marked with a **[!!!]**:
 ```C++
 class PluginTemplateAudioProcessor  : public AudioProcessor,
-                                      public ValueTree::Listener // [!!!]
+                                      public juce::ValueTree::Listener // [!!!]
 {
 public:
     //==============================================================================
@@ -129,7 +129,7 @@ private:
     bool isActive { false };
     bool mustUpdateProcessing { false };
     // Called when user changes a parameter
-    void valueTreePropertyChanged (ValueTree& tree, const Identifier& property) override
+    void valueTreePropertyChanged (juce::ValueTree& tree, const Identifier& property) override
     {
         mustUpdateProcessing = true;
     }
