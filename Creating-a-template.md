@@ -165,8 +165,8 @@ Now we need to create an object for our Value Tree State, and a function to crea
 Add the following to the public section of the AudioProcessor.h header file:
 ```C++
     // Store Parameters
-    AudioProcessorValueTreeState apvts;
-    AudioProcessorValueTreeState::ParameterLayout createParameters();
+    juce::AudioProcessorValueTreeState apvts;
+    juce::AudioProcessorValueTreeState::ParameterLayout createParameters();
 ```
 
 ### Initialize and create parameters
