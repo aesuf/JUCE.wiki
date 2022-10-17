@@ -129,7 +129,7 @@ private:
     bool isActive { false };
     bool mustUpdateProcessing { false };
     // Called when user changes a parameter
-    void valueTreePropertyChanged (juce::ValueTree& tree, const Identifier& property) override
+    void valueTreePropertyChanged (juce::ValueTree& tree, const juce::Identifier& property) override
     {
         mustUpdateProcessing = true;
     }
@@ -140,7 +140,7 @@ private:
 
 Finally, add the Following to our Process Block (At the top) in AudioProcessor.cpp
 ```C++
-    if (! isActive)
+    if (!isActive)
         return;
     
     if (mustUpdateProcessing)
