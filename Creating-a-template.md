@@ -266,7 +266,7 @@ Add the following code:
 std::unique_ptr<XmlElement> xml = getXmlFromBinary(data, sizeInBytes);
 
 // Create a temporary ValueTree called copyState and save that data into our ValueTree object
-ValueTree copyState = ValueTree::fromXml xml.get());
+juce::ValueTree copyState = juce::ValueTree::fromXml(*xml.get());
 
 // Now we will replace the state with our copyState object in our apvts object
 apvts.replaceState(copyState);
@@ -294,13 +294,13 @@ Add the following code:
 ```C++
 
 // Creates a function takes floats/ints and returns a string
-std::function<String(float, int)> valueToTextFunction = [](float x, int l) { return String(x, 4); };
+std::function<juce::String(float, int)> valueToTextFunction = [](float x, int l) { return juce::String(x, 4); };
 
 // Creates a function that takes a String and returns a float
-std::function<float (const String&)> textToValueFunction = [](const String& str) { return str.getFloatValue(); };
+std::function<float (const juce::String&)> textToValueFunction = [](const juce::String& str) { return str.getFloatValue(); };
 
 // Add a Volume Parameter to our vector of parameters
-parameters.push_back (std::make_unique<AudioParameterFloat>("DRIVE", "Drive", NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, "%", AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
+parameters.push_back (std::make_unique<juce::AudioParameterFloat>("DRIVE", "Drive", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, "%", AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
 ```
 
 ## The Audio Callback (processBlock) and Creating Distortion Effect
@@ -339,8 +339,8 @@ Now, add the following code:
         for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
         {
 
-                float val = channelData[i] * driveNormal.getCurrentValue();a
-                channelData[i] = (2.f / juce::float_Pi) * atan(val); //apply distortion
+                float val = channelData[sample] * driveNormal.getCurrentValue();
+                channelData[sample] = (2.f / juce::float_Pi) * atan(val); //apply distortion
         }
 ```
 
