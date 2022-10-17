@@ -1,9 +1,12 @@
 # Tutorial: Create a template for any plugin and use the template to create a simple Distortion effect plug-in
 - by Ryan Laur
 
-The following template was developed with the help of Ivan Cohen, who has developed a number of commercial plugins over the years. 
+The following template was developed with the help of Ivan Cohen and The Audio Programmer, AKA Joshua Hodge. Ivan has developed a number of commercial plugins over the years, and the Audio Programmer is a Audio Programming Educator that has served as a mentor to AES at the University of Florida.
 
 https://github.com/musicalentropy
+
+https://github.com/TheAudioProgrammer
+https://www.theaudioprogrammer.com/development
 
 This tutorial will serve to teach some of the basic concepts to set up any audio plugin for processing. 
 
