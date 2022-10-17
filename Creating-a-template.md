@@ -134,11 +134,20 @@ private:
 * **isActive** will be used to tell our processor when the plug-in is active.
 * **mustUpdateProcessing** will be used to tell our processor when to update the parameters our processor uses. 
 
-Finally,
+Finally, add the Following to our Process Block (At the top) in AudioProcessor.cpp
 ```C++
-void valueTreePropertyChanged (ValueTree& tree, const Identifier& property) override
+    if (! isActive)
+        return;
+    
+    if (mustUpdateProcessing)
+        update();
 ```
 *This function will be called when a property in our valueTree has changed.*
+
+Now we need to set isActive to true inside prepareToPlay function:
+```C++
+    isActive = true;
+```
 
 ### AudioProcessorValueTreeState
 
@@ -191,8 +200,6 @@ PluginTemplateAudioProcessor::PluginTemplateAudioProcessor()
 
 Using the same method as before, use Quick Actions to create a definition for the createParameters() function, which will appear in PluginProcessor.cpp.
 
-*We *
-
 Add the following code:
 ```C++
 AudioProcessorValueTreeState::ParameterLayout PluginTemplateAudioProcessor::createParameters()
@@ -203,11 +210,169 @@ AudioProcessorValueTreeState::ParameterLayout PluginTemplateAudioProcessor::crea
 }
 
 ```
-*Creates a vector to hold our parameters, and returns the vector of parameters.*
+*Creates a vector of unique_ptr (unique pointers) to hold our parameters, and returns the vector of parameters.*
 
+## Saving and Restoring Plug-in Parameters
 
+We are going to create functionality for if we want to save the changes that a user has made to our plug-in, we can now save that using the getStateInformation() function, and have the ability to store that information using the setStateInformation. 
 
+### Accessing the Changed State Information
 
+Navigate to the getStateInformation() function in AudioProcessor.cpp:
+
+![image](https://user-images.githubusercontent.com/56581520/196063696-5a6f1b26-c3fb-4939-b472-08da5c241fe6.png)
+
+*This is where we can get the information the user has changed about the plugin. In C++ this is known as an **Accessor Function***
+
+We will need some XML information which can be seen here:
+
+![image](https://user-images.githubusercontent.com/56581520/196064113-95dc76da-fc30-41bb-a1e9-0ce6167f9634.png)
+
+**JUCE Documentation**
+
+![image](https://user-images.githubusercontent.com/56581520/196064227-8af14dc0-3491-48bd-8458-86cc6cfe7d20.png)
+
+**Hover to view the inputs to the function**
+
+Next, add the following code:
+
+```C++
+// Create a temporary ValueTree object called copyState and assign it the value returned by apvts.copyState();
+ValueTree copyState = apvts.copyState();
+
+// Create a unique_ptr to copy XML information
+std::unique_ptr<XmlElement> xml = copyState.createXml();
+
+// Copy XML that we just created to our binary (Our Memory block)
+copyXmlToBinary(*xml.get(), destData);
+```
+
+**Note: Why don't we create the XML on the AudioProcessorValueTreeState object directly using apvts.createXml()? The reason for this has to do with thread-switching - essentially, the copyState() function allows you to safely copy values over and there may be a case where the thread would switch in the middle of a copy.**
+
+### Storing the Changed State Information
+
+Navigate to the setStateInformation() function in AudioProcessor.cpp:
+
+![image](https://user-images.githubusercontent.com/56581520/196063663-1eb74100-5de3-422d-be86-4f98ed540e2a.png)
+
+Add the following code:
+
+```C++
+// Create an xml pointer, and get the XML from the binary (our memory block)
+std::unique_ptr<XmlElement> xml = getXmlFromBinary(data, sizeInBytes);
+
+// Create a temporary ValueTree called copyState and save that data into our ValueTree object
+ValueTree copyState = ValueTree::fromXml xml.get());
+
+// Now we will replace the state with our copyState object in our apvts object
+apvts.replaceState(copyState);
+```
+
+**Now we are able to save our parameter changes and store them at a later point!**
+
+## Creating a Gain Parameter
+
+Now we are going to demonstrate how to add a parameter to your ValueTree. Previously, we created a function called createParameters() that returns a vector of our unique pointers of our Ranged Audio Parameters. 
+
+![image](https://user-images.githubusercontent.com/56581520/196064826-90f57623-2a3d-4a8d-82d1-68d9c2a51f6c.png)
+
+**We see the Ranged Audio Parameter where we will use the AudioParameterFloat for decimal numbers**
+
+![image](https://user-images.githubusercontent.com/56581520/196064896-606e4afd-584d-4ede-a8fd-1fc5e6607c61.png)
+
+**Within the AudioParameterFloat Documentation, we can see that we have two different Constructors we can call. We are going to the longer version.**
+
+First, navigate to the createParameters() function:
+
+![image](https://user-images.githubusercontent.com/56581520/196064785-794c8662-38a0-4d4c-a683-a7ab421d6778.png)
+
+Add the following code:
+```C++
+
+// Creates a function takes floats/ints and returns a string
+std::function<String(float, int)> valueToTextFunction = [](float x, int l) { return String(x, 4); };
+
+// Creates a function that takes a String and returns a float
+std::function<float (const String&)> textToValueFunction = [](const String& str) { return str.getFloatValue(); };
+
+// Add a Volume Parameter to our vector of parameters
+parameters.push_back (std::make_unique<AudioParameterFloat>("DRIVE", "Drive", NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, "%", AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
+```
+
+## The Audio Callback (processBlock) and Creating Distortion Effect
+
+This is where the audio is coming in and going out of your plug-in. This is where our digital signal processes/processing chain is going to be implemented - where the real-time processing happens AKA the "guts" of our plug-in. 
+
+![image](https://user-images.githubusercontent.com/56581520/196066880-13416615-ffc8-48e0-8130-72feae32f993.png)
+
+**The Audio Here is going between +1 and -1, where the middle line is 0.**
+
+First, In PluginProcessor.h, in the private section, we need to add:
+```C++
+    juce::LinearSmoothedValue<float> driveNormal { 0.0 };
+```
+**This creates our Normalized Drive Parameter**
+
+Head over to our processblock:
+
+![image](https://user-images.githubusercontent.com/56581520/196067010-96ecb70c-783e-41e9-9368-0641e3fb4a7c.png)
+
+**In the function parameters, the AudioBuffer (buffer) is a Vector of floats where we are going to put our Audio Information. First, we make sure the plugin is actually instantiated before we begin processing audio, and then we only want to update our DSP processes when we need to (don't need to do calculations every time)**
+
+* ScopedNoDenormals - After a certain number of values for very small numbers, it will zero them out
+* buffer.clear - Clears junk values in buffer before adding data
+* totalNumInputChannels - One for each speaker, or each channel in stereo
+
+In our main block, we iterate through each of the channels L/R, and then we use,
+```C++
+auto* channelData = buffer.getWritePointer (channel);
+```
+This gets the write pointer for the channel, into channelData. Next, remove the ignore function.
+
+Now, add the following code:
+```C++
+        // Iterate over each sample in this channel
+        for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
+        {
+
+                float val = channelData[i] * driveNormal.getCurrentValue();a
+                channelData[i] = (2.f / juce::float_Pi) * atan(val); //apply distortion
+        }
+```
+
+### Loading our Parameter
+
+Inside our update() function, we need to add the code to load the value from our slider into our Class driveNormal variable.
+```C++
+void Distortion_ProjectAudioProcessor::update()
+{
+    mustUpdateProcessing = false;
+
+    //Load variables from APVTS
+    auto drive = apvts.getRawParameterValue("DRIVE");
+    driveNormal = drive->load();
+
+```
+**update() is the Accessor Function that allows use to change the member variable driveNormal**
+
+Next we reset our drive variable in the reset() function.  
+```C++
+void Distortion_ProjectAudioProcessor::reset()
+{
+    driveNormal.reset(getSampleRate(), 0.050);
+```
+
+### Generic Processor Editor
+
+Say we want to test our plug-in quickly. Let's add this code to the createEditor() class, comment out the line there. It will now add generic  sliders to our plug-in. 
+```C++
+AudioProcessorEditor* PluginTemplateAudioProcessor::createEditor()
+{
+    //return new PluginTemplateAudioProcessorEditor (*this);
+    return new GenericAudioProcessorEditor(*this);
+}
+
+```
 
 
 
