@@ -304,7 +304,7 @@ std::function<juce::String(float, int)> valueToTextFunction = [](float x, int l)
 std::function<float (const juce::String&)> textToValueFunction = [](const juce::String& str) { return str.getFloatValue(); };
 
 // Add a Volume Parameter to our vector of parameters
-parameters.push_back (std::make_unique<juce::AudioParameterFloat>("DRIVE", "Drive", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, "%", AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
+parameters.push_back (std::make_unique<juce::AudioParameterFloat>("DRIVE", "Drive", juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 20.0f, "%", juce::AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
 ```
 
 ## The Audio Callback (processBlock) and Creating Distortion Effect
@@ -373,7 +373,7 @@ void Distortion_ProjectAudioProcessor::update()
 
 Next we reset our drive variable in the reset() function.  
 ```C++
-void Distortion_ProjectAudioProcessor::reset()
+void PluginTemplate::AudioProcessor::reset()
 {
     driveNormal.reset(getSampleRate(), 0.050);
 ```
