@@ -169,6 +169,10 @@ Add the following to the public section of the AudioProcessor.h header file:
     juce::AudioProcessorValueTreeState::ParameterLayout createParameters();
 ```
 
+#### Building
+
+**Wait to Build until you create add a listener, call createParameters() in the Audio Processor Default Constructor, and the definition for the createParameters() function, as shown below.**
+
 ### Initialize and create parameters
 Once this is added, we actually have to initialize the object and call our createParameters() function.
 
@@ -206,7 +210,7 @@ Using the same method as before, use Quick Actions to create a definition for th
 
 Add the following code:
 ```C++
-AudioProcessorValueTreeState::ParameterLayout PluginTemplateAudioProcessor::createParameters()
+juce::AudioProcessorValueTreeState::ParameterLayout PluginTemplateAudioProcessor::createParameters()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> parameters;
     
@@ -242,10 +246,10 @@ Next, add the following code:
 
 ```C++
 // Create a temporary ValueTree object called copyState and assign it the value returned by apvts.copyState();
-ValueTree copyState = apvts.copyState();
+juce::ValueTree copyState = apvts.copyState();
 
 // Create a unique_ptr to copy XML information
-std::unique_ptr<XmlElement> xml = copyState.createXml();
+std::unique_ptr<juce::XmlElement> xml = copyState.createXml();
 
 // Copy XML that we just created to our binary (Our Memory block)
 copyXmlToBinary(*xml.get(), destData);
@@ -263,7 +267,7 @@ Add the following code:
 
 ```C++
 // Create an xml pointer, and get the XML from the binary (our memory block)
-std::unique_ptr<XmlElement> xml = getXmlFromBinary(data, sizeInBytes);
+std::unique_ptr<juce::XmlElement> xml = getXmlFromBinary(data, sizeInBytes);
 
 // Create a temporary ValueTree called copyState and save that data into our ValueTree object
 juce::ValueTree copyState = juce::ValueTree::fromXml(*xml.get());
