@@ -390,6 +390,9 @@ AudioProcessorEditor* PluginTemplateAudioProcessor::createEditor()
 
 ```
 
+![image](https://user-images.githubusercontent.com/56581520/197619212-f988cb73-2bfe-4f57-b38b-f4f24cf94e1a.png)
+
+
 
 
 
