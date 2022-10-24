@@ -315,6 +315,14 @@ This is where the audio is coming in and going out of your plug-in. This is wher
 
 **The Audio Here is going between +1 and -1, where the middle line is 0.**
 
+![image](https://user-images.githubusercontent.com/56581520/197617337-8cc94e6e-e063-4017-9a9b-119e3f934d78.png)
+
+*This is the LinearSmoothedValue typename*
+
+![image](https://user-images.githubusercontent.com/56581520/197617563-29f14b70-b8ee-49bc-a98e-33e72dfb116b.png)
+
+*Part of the SmoothedValue Utility Class*
+
 First, In PluginProcessor.h, in the private section, we need to add:
 ```C++
     juce::LinearSmoothedValue<float> driveNormal { 0.0 };
