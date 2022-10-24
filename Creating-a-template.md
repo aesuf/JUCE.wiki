@@ -208,7 +208,7 @@ Add the following code:
 ```C++
 AudioProcessorValueTreeState::ParameterLayout PluginTemplateAudioProcessor::createParameters()
 {
-    std::vector<std::unique_ptr<RangedAudioParameter>> parameters;
+    std::vector<std::unique_ptr<juce::RangedAudioParameter>> parameters;
     
     return { parameters.begin(), parameters.end() };
 }
