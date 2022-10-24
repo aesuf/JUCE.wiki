@@ -294,7 +294,7 @@ First, navigate to the createParameters() function:
 
 ![image](https://user-images.githubusercontent.com/56581520/196064785-794c8662-38a0-4d4c-a683-a7ab421d6778.png)
 
-Add the following code:
+Add the following code below our vector, and above the return:
 ```C++
 
 // Creates a function takes floats/ints and returns a string
