@@ -392,10 +392,269 @@ AudioProcessorEditor* PluginTemplateAudioProcessor::createEditor()
 
 ![image](https://user-images.githubusercontent.com/56581520/197619212-f988cb73-2bfe-4f57-b38b-f4f24cf94e1a.png)
 
+## Creating Volume, Wet, and Dry Parameters
+
+In AudioProcessor.h private Section:
+```C++
+    juce::LinearSmoothedValue<float> outputVolume[2]{ 0.0 };
+    juce::LinearSmoothedValue<float> outputMix[2]{ 0.0 };
+```
+
+In createParameters():
+
+```C++
+    // Add a Drive Parameter to our vector of parameters
+    parameters.push_back(std::make_unique<juce::AudioParameterFloat>("DRIVE", "Drive", juce::NormalisableRange<float>(0.0f, 100.0f, 0.1f), 20.0f, "%", juce::AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
+
+    // Add a Volume Parameter to our vector of parameters
+    parameters.push_back(std::make_unique<juce::AudioParameterFloat>("VOL", "Volume", juce::NormalisableRange<float>(-40.0f, 40.0f), 0.0f, "db", 
+        juce::AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
+
+    // Add a Wet/Dry Parameter to our vector of parameters
+    parameters.push_back(std::make_unique<juce::AudioParameterFloat>("MIX", "Mix", juce::NormalisableRange<float>(0.0f, 100.0f, 0.5f), 0.0f, "%",
+        juce::AudioProcessorParameter::genericParameter, valueToTextFunction, textToValueFunction));
+```
+
+In reset():
+
+```C++
+void PluginTemplateAudioProcessor::reset()
+{
+    driveNormal.reset(getSampleRate(), 0.050);
+
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        // reset(sampleRate, rampLength in seconds)
+        outputVolume[channel].reset(getSampleRate(), 0.001);
+        outputMix[channel].reset(getSampleRate(), 0.001);
+    }
+}
+```
+
+In update():
+```C++
+void PluginTemplateAudioProcessor::update()
+{
+    mustUpdateProcessing = false;
+
+    //Load variables from APVTS
+    auto drive = apvts.getRawParameterValue("DRIVE");
+    auto volume = apvts.getRawParameterValue("VOL");
+    auto mix = apvts.getRawParameterValue("MIX");
+
+    driveNormal = drive->load();
+
+    for (int channel = 0; channel < 2; ++channel)
+    {
+        outputVolume[channel].setTargetValue(juce::Decibels::decibelsToGain(volume->load()));
+        outputMix[channel].setTargetValue(mix->load());
+    }
+
+}
+```
+
+In the Processblock():
+
+```C++
+void PluginTemplateAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midiMessages)
+{
+    if (!isActive)
+        return;
+
+    if (mustUpdateProcessing)
+        update();
+
+    juce::ScopedNoDenormals noDenormals;
+    auto totalNumInputChannels  = getTotalNumInputChannels();
+    auto totalNumOutputChannels = getTotalNumOutputChannels();
+
+    auto numSamples = buffer.getNumSamples();
+    auto numChannels = juce::jmin(totalNumInputChannels, totalNumOutputChannels);
 
 
 
+    // In case we have more outputs than inputs, this code clears any output
+    // channels that didn't contain input data, (because these aren't
+    // guaranteed to be empty - they may contain garbage).
+    // This is here to avoid people getting screaming feedback
+    // when they first compile a plugin, but obviously you don't need to keep
+    // this code if your algorithm always overwrites all the output channels.
+    for (auto i = totalNumInputChannels; i < totalNumOutputChannels; ++i)
+        buffer.clear (i, 0, buffer.getNumSamples());
 
+    // This is the place where you'd normally do the guts of your plugin's
+    // audio processing...
+    // Make sure to reset the state if your inner loop is processing
+    // the samples and the outer loop is handling the channels.
+    // Alternatively, you can process the samples with the channels
+    // interleaved by keeping the same state.
+    for (int channel = 0; channel < totalNumInputChannels; ++channel)
+    {
+        auto* channelData = buffer.getWritePointer(channel);
 
+        // ..do something to the data...
 
+        // Iterate over each sample in this channel
+        for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
+        {
+            auto mixVal = outputMix[channel].getNextValue()/100.0f;
+            float val = channelData[sample] * driveNormal.getCurrentValue();
+            float wet = (2.f / juce::float_Pi) * atan(val); //apply distortion
+            float dry = channelData[sample];
 
+            channelData[sample] = (1.0f - mixVal) * dry + mixVal * wet;
+
+        }
+
+        outputVolume[channel].applyGain(channelData, numSamples);
+    }
+}
+```
+
+Now:
+```C++
+AudioProcessorEditor* PluginTemplateAudioProcessor::createEditor()
+{
+    return new PluginTemplateAudioProcessorEditor (*this);
+    //return new GenericAudioProcessorEditor(*this);
+}
+
+```
+
+Now head over to PluginEditor.h, where we will add our Slider objects as unique pointers. 
+
+Add this to the bottom of the public section:
+
+```C++
+    // using Attachment to shorten the type
+    using Attachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+```
+
+Add this above the audioProcessor object in the private section:
+
+```C++
+private:
+
+    // Slider Objects
+    std::unique_ptr<juce::Slider> driveSlider, volSlider, mixSlider;
+
+    // Slider Label Objects
+    std::unique_ptr<juce::Label> driveLabel, volLabel, mixLabel;
+
+    // Attachments
+    std::unique_ptr<Attachment> driveAttachment, volAttachment, mixAttachment;
+```
+
+Next, go to PluginEditor.cpp and add the following code:
+
+```C++
+PluginTemplateAudioProcessorEditor::PluginTemplateAudioProcessorEditor (PluginTemplateAudioProcessor& p)
+    : AudioProcessorEditor (&p), audioProcessor (p)
+{
+
+    // Volume Slider
+    driveSlider = std::make_unique<juce::Slider>(juce::Slider::SliderStyle::RotaryVerticalDrag, juce::Slider::TextBoxBelow);
+    addAndMakeVisible(driveSlider.get());
+
+    // Volume Label
+    driveLabel = std::make_unique<juce::Label>("", "Drive");
+    addAndMakeVisible(driveLabel.get());
+    driveLabel->attachToComponent(driveSlider.get(), false);
+    driveLabel->setJustificationType(juce::Justification::centred);
+
+    // Volume Slider
+    volSlider = std::make_unique<juce::Slider>(juce::Slider::SliderStyle::RotaryVerticalDrag, juce::Slider::TextBoxBelow);
+    addAndMakeVisible(volSlider.get());
+
+    // Volume Label
+    volLabel = std::make_unique<juce::Label>("", "Volume");
+    addAndMakeVisible(volLabel.get());
+    volLabel->attachToComponent(volSlider.get(), false);
+    volLabel->setJustificationType(juce::Justification::centred);
+
+    // mix Slider
+    mixSlider = std::make_unique<juce::Slider>(juce::Slider::SliderStyle::RotaryVerticalDrag, juce::Slider::TextBoxBelow);
+    addAndMakeVisible(mixSlider.get());
+
+    // mix Label
+    mixLabel = std::make_unique<juce::Label>("", "Wet/Dry");
+    addAndMakeVisible(mixLabel.get());
+    mixLabel->attachToComponent(mixSlider.get(), false);
+    mixLabel->setJustificationType(juce::Justification::centred);
+
+    // Attachments
+    //using Attachment = juce::AudioProcessorValueTreeState::SliderAttachment;
+
+    driveAttachment = std::make_unique<Attachment>(audioProcessor.apvts, "DRIVE", *driveSlider);
+    volAttachment = std::make_unique<Attachment>(audioProcessor.apvts, "VOL", *volSlider);
+    mixAttachment = std::make_unique<Attachment>(audioProcessor.apvts, "MIX", *mixSlider);
+
+    // Make sure that before the constructor has finished, you've set the
+    // editor's size to whatever you need it to be.
+    setSize (600, 400);
+}
+
+PluginTemplateAudioProcessorEditor::~PluginTemplateAudioProcessorEditor()
+{
+}
+
+//==============================================================================
+void PluginTemplateAudioProcessorEditor::paint (juce::Graphics& g)
+{
+    auto bounds = getLocalBounds();
+    auto textBounds = bounds.removeFromTop(40);
+
+    g.fillAll(getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId));
+    g.fillRect(bounds);
+
+    g.setColour(juce::Colours::black);
+    g.fillRect(textBounds);
+
+    g.setColour(juce::Colours::white);
+    g.setFont(juce::Font(20.0f).italicised().withExtraKerningFactor(0.1f));
+    g.drawFittedText("DSP Lesson 1", textBounds, juce::Justification::left, 1);
+}
+
+void PluginTemplateAudioProcessorEditor::resized()
+{
+    // This is generally where you'll want to lay out the positions of any
+    // subcomponents in your editor..
+
+        // bounds is the "background" of our plug-in
+    auto bounds = getLocalBounds();
+
+    // Give 40 pixels of space for the title
+    auto textBounds = bounds.removeFromTop(40);
+
+    // Reserve some room for the gain meter
+    //bounds.removeFromRight(40);
+
+    // Give 40 pixels of margin on all sides so we don't paint to the edges of the background
+    bounds.reduce(40, 40);
+
+    juce::Grid grid;
+
+    // TrackInfo is a "space"
+    using Track = juce::Grid::TrackInfo;
+
+    // Fr is how big the space is relative to other spaces
+    using Fr = juce::Grid::Fr;
+
+    // 4 columns x 2 rows
+    grid.templateColumns = { Track(Fr(1)), Track(Fr(1)), Track(Fr(1)), Track(Fr(1)) };
+    grid.templateRows = { Track(Fr(1)), Track(Fr(1)) };
+
+    // Margin between each space
+    grid.rowGap = juce::Grid::Px(20);
+    grid.columnGap = juce::Grid::Px(20);
+
+    // Add components to the grid
+    grid.items.add(driveSlider.get());
+    grid.items.add(volSlider.get());
+    grid.items.add(mixSlider.get());
+
+    // Perform the layout on the bounds
+    grid.performLayout(bounds);
+}
+
+```
